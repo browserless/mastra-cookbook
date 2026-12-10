@@ -50,7 +50,7 @@ if (!JSON.stringify(result).includes("Example Domain")) {
   throw new Error("Session state was not preserved between calls");
 }
 
-// --- full agent loop with all 10 tools ---
+// --- full agent loop with every Browserless tool ---
 const agent = new Agent({
   id: "browserless-browser-agent",
   name: "BrowserlessBrowserAgent",
