@@ -6,7 +6,7 @@ Part of **[Browserless](https://www.browserless.io/?utm_source=github&utm_medium
 
 [Get a free API key](https://www.browserless.io/signup/email?plan=free&utm_source=github&utm_medium=referral&utm_campaign=mastra-cookbook&utm_content=cta-api-key) · [Docs](https://docs.browserless.io/ai-integrations/mastra?utm_source=github&utm_medium=referral&utm_campaign=mastra-cookbook&utm_content=cta-docs) · [Quickstart](#setup)
 
-The hosted endpoint at `https://mcp.browserless.io/mcp` exposes its tools, auto-importable through Mastra's `MCPClient` — no partner package needed. Browser sessions are pinned by `Mcp-Session-Id`, so multi-turn `browserless_agent` flows preserve browser state across calls **without any extra configuration on the Mastra side**.
+The hosted endpoint at `https://mcp.browserless.io/mcp` exposes its tools, auto-importable through Mastra's `MCPClient`. No partner package is needed. Each `browserless_agent` call is one-shot by default. Set `keepSessionAlive: true` on the first call, pass the returned `sessionId` on every later call, and close the browser when finished.
 
 | | Stateless tools | Stateful tools |
 |---|---|---|
@@ -72,9 +72,9 @@ const tools = await mcp.listTools();
 console.log(Object.keys(tools)); // tool names, namespaced as "browserless_browserless_*"
 ```
 
-## Why no `_run_session()` workaround?
+## Keeping a browser across calls
 
-Unlike Python's `langchain-mcp-adapters` and `llama-index-tools-mcp` (which open a fresh MCP `ClientSession` per `tool.invoke()` call), Mastra's `@mastra/mcp` reuses one MCP session across tool calls by default. State is preserved automatically. See sister cookbooks for those frameworks: [`browserless/browserless-langchain`](https://github.com/browserless/browserless-langchain), [`browserless/browserless-llamaindex`](https://github.com/browserless/browserless-llamaindex).
+Each `browserless_agent` call is one-shot by default. Set `keepSessionAlive: true` on the first call, pass the returned `sessionId` on every later call, and close the browser when finished. The `sessionId` works across MCP connections, so this applies to Mastra, LangChain, and LlamaIndex. See sister cookbooks: [`browserless/browserless-langchain`](https://github.com/browserless/browserless-langchain), [`browserless/browserless-llamaindex`](https://github.com/browserless/browserless-llamaindex).
 
 ## Links
 
