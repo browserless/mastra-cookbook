@@ -1,13 +1,9 @@
 /**
  * Tier 2 — multi-turn browser agent.
  *
- * Mastra's MCPClient reuses one MCP session across tool.execute() calls by
- * default, so multi-turn browserless_agent flows preserve browser state
- * (Mcp-Session-Id pinned by the load balancer to a single droplet) without
- * any extra configuration. Compare:
- *   - Python langchain-mcp-adapters → requires async with client.session(...)
- *   - Python llama-index-tools-mcp  → requires client._run_session() context manager
- *   - Mastra @mastra/mcp           → just works
+ * Each browserless_agent call is one-shot by default. Set keepSessionAlive
+ * on the first call, pass the returned sessionId on later calls, and close
+ * the browser when finished.
  */
 import { Agent } from "@mastra/core/agent";
 import { MCPClient } from "@mastra/mcp";
@@ -36,18 +32,32 @@ if (!agentTool?.execute) {
   throw new Error("Browserless agent tool is unavailable");
 }
 
-await agentTool.execute({
+const first = await agentTool.execute({
+  rationale: "Opening the example page",
+  keepSessionAlive: true,
   method: "goto",
   params: { url: "https://example.com" },
 }, {});
-await agentTool.execute({ method: "snapshot" }, {});
-const result = await agentTool.execute({
-  method: "text",
-  params: { selector: "h1" },
-}, {});
-console.log("multi-turn proof:", JSON.stringify(result).slice(0, 200));
-if (!JSON.stringify(result).includes("Example Domain")) {
-  throw new Error("Session state was not preserved between calls");
+const sessionId = JSON.stringify(first)?.match(/sessionId:\s*(s:[0-9A-Za-z-]+)/)?.[1];
+if (!sessionId) {
+  await mcp.disconnect();
+  throw new Error("No sessionId returned; was keepSessionAlive set?");
+}
+
+try {
+  await agentTool.execute({ rationale: "Reading the page snapshot", method: "snapshot", sessionId }, {});
+  const result = await agentTool.execute({
+    rationale: "Reading the page title",
+    method: "evaluate",
+    params: { content: "(() => document.title)()" },
+    sessionId,
+  }, {});
+  console.log("multi-turn proof:", JSON.stringify(result).slice(0, 200));
+  if (!JSON.stringify(result).includes("Example Domain")) {
+    throw new Error("Session state was not preserved between calls");
+  }
+} finally {
+  await agentTool.execute({ rationale: "Closing the browser", method: "close", sessionId }, {});
 }
 
 // --- full agent loop with every Browserless tool ---
@@ -57,7 +67,10 @@ const agent = new Agent({
   instructions:
     "You drive a real browser via the browserless_agent tool. " +
     "Always snapshot the page before extracting elements so you know what selectors are available. " +
-    "Use selector references from the snapshot when calling text/click.",
+    "Use selector references from the snapshot when calling text/click. " +
+    "Sessions are one-shot by default. Set keepSessionAlive to true on your first " +
+    "browserless_agent call and pass the returned sessionId on every later call. " +
+    "Close the browser with the close method when you are done.",
   model: anthropic("claude-sonnet-4-6"),
   tools: allTools,
 });
